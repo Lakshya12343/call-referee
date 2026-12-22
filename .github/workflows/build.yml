@@ -1,0 +1,40 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --platforms=android --org com.lakshya --project-name call_referee .
+      - name: Add permissions
+        run: |
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          extra = '''
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+              <queries>
+                  <intent><action android:name="android.speech.RecognitionService"/></intent>
+              </queries>'''
+          i = s.index('>', s.index('<manifest')) + 1
+          s = s[:i] + extra + s[i:]
+          s = s.replace('android:label="call_referee"', 'android:label="Call Referee"')
+          open(p, 'w').write(s)
+          PY
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: call-referee-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
